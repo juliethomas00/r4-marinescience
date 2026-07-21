@@ -32,5 +32,420 @@ Integrating data grammar with visual diagnostics in qmd
 
 Saving, exporting and version milestones
 
+```{r}
+# class repository R4MarineScience data and code folders cloned into the present r4-marinescience.Rproj
+
+# Navigate to the class GitHub repository in your web browser.
+# Click the green <> Code button and copy the HTTPS URL.
+# Open RStudio. Go to File > New Project > Version Control > Git.
+# Paste the Repository URL.
+# Under Create project as subdirectory of, click Browse... and visually select where you want this module saved on your hard drive.
+# Click Create Project.
+
+# remove original connection : gert::git_remote_remove("origin")
+# push fresh copy to own profile : usethis::use_github()
+```
+
+```{r}
+# Data that exist in your environment while working in R are different from spreadsheet files and other data stored permanently on your hard drive and your computer handles file storage and live programming using two completely separate physical architectures:
+
+# The Disk (Permanent Storage): This is your hard drive. Files placed here (inside your project directories) are stable and do not change unless a script explicitly over-writes them. They are slow to read but permanent.
+
+# The Session Environment (RAM / Computer Memory): When you execute an import command in R, your computer reads the raw text entries from your disk, parses them line-by-line, and builds a fluid, temporary digital copy inside your Random Access Memory (RAM). All your subsequent filters, mathematical mutations, and statistical summaries take place inside this volatile memory block. If your computer loses power or you close RStudio without explicitly writing your updated objects back to the disk, every modification you made vanishes instantly.
+
+# Because your computer’s active memory can retain hidden data values across multiple computing runs, old variables can linger in your background environment and cause silent, un-trackable errors in your current analysis. To eliminate this issue, we can establish a baseline workflow at the top of every fresh script file, using:
+
+# Housekeeping
+## Inventory every active object currently residing in session RAM
+objects()
+## Purge global environment
+rm(list = ls())
+# Confirm that global session memory now completely vacant
+objects()
+```
+
+```{r}
+# Best practice: breaking the "Save Workspace" reflex and purging .RData
+
+# In the top menu bar of RStudio, navigate to Tools → Global Options...
+# In the General tab (under the Basic section), locate the Workspace heading.
+# Uncheck the box that says: [ ] Re-restore .RData into workspace at startup
+# Find the dropdown menu next to Save workspace to .RData on exit: and change it from Ask or Always to Never.
+# Click Apply and then OK.
+
+# Finally, if you have already accidentally accumulated background junk files from previous sessions, you need to evict them from your physical hard drive. Look at the Files pane in the bottom-right corner of your RStudio screen. If you see a file explicitly named .RData, check the box next to it, click the delete icon, and purge it for good.
+# wipe anything on computer with - unlink("~/.RData") - permanently remove/unlink the rogue configuration file
+```
+
+```{r}
+# Load the primary data science framework and Excel import library
+#install.packages("here")
+library(here)
+#install.packages("tidyverse")
+library(tidyverse)
+#install.packages("readxl")
+library(readxl)
+
+# Practice Import A: Loading a standard comma-separated plain text file
+benthic_cover <- read_csv(here::here("data/workshop1/reef_cover_log.csv"))
+
+# Practice Import B: Parsing a tab-separated telemetry instrument array string
+acoustic_stream <- read_tsv(here::here("data/workshop1/acoustic_telemetry_stream.txt"))
+
+# Practice Import C: Targeting a specific sheet in a multi-tab Excel spreadsheet
+fisheries_annual <- read_excel(here::here("data/workshop1/fish_catch_data.xlsx"), sheet = "Commercial_2026")
+```
+
+```{r}
+# Read in mangrove_data
+#mangrove_data <- read_csv(file = here::here("data/mangrove_survey_raw.csv"))
+
+# dealing with messy datasets, handle field notes at the top; modify import instructions
+# Use args within read_csv to skip headers and declare missing flags
+mangrove_data <- read_csv(
+  here::here("data/workshop1/mangrove_survey_raw.csv"),
+  skip = 5,   # Skip the first 5 lines of field notes
+  na = c(".", "NA", "9999", "ND", "blank"))  # Convert known text alts to true NA
+
+```
+
+```{r}
+# Data frame architectures : tibbles vs legacy tables
+
+#When you import tabular assets using modern tidyverse commands, the resulting object is stored in your environment memory as a specialised structure called a tibble (tbl_df). While a tibble is still fundamentally a base R data frame (data.frame), its underlying software architecture has been optimized to prevent common data corruption errors and console performance issues.
+
+# Force a modern tibble to degrade into a legacy base R data frame structure
+benthic_cover_df <- as.data.frame(benthic_cover)
+
+# Print the old-style dataframe structure to view
+print(benthic_cover_df)
+# And compare with tibble alternative
+print(benthic_cover)
+
+#The tibble structure immediately tells you its dimensions and highlights variable configurations right below the column headers. This constant visual validation is your primary defense against typing errors.
+```
+
+```{r}
+# Wrangling out ecological signals using Palmer Penguins
+
+#To activate the dataset and begin your exploratory audit, install the package repository and initialise the object inside your local workspace session memory: install data package in console then delete
+
+library(palmerpenguins)
+data("penguins")
+
+# examine structure of dataset
+glimpse(penguins) # tidyverse version (from dplyr package)
+str(penguins) # base R version
+
+# <fct> (Factor): Categorical groupings with fixed levels (e.g., species containing Adelie, Chinstrap, and Gentoo).
+# <dbl> (Double): Continuous numeric measurements containing decimals (e.g., bill_length_mm).
+# <int> (Integer): Whole number variables tracking counts (e.g., body_mass_g)
+```
+
+```{r}
+# statistical overview to map out missing observations and parameter boundaries:
+
+# Generate an exploratory summary matrix
+summary(penguins)
+
+# The summary() printout is an immediate diagnostic tool. It reports the presence of explicit missing indicators (NA) within individual biological metrics. For instance, if sex or body_mass_g lists several NA counts, it flags that certain individual penguins escaped the researchers during that day's field sampling!
+```
+
+```{r}
+# Foundational grammar: Slicing, filtering, sorting, and transforming
+
+# Isolating attributes with select()
+# Ecological data tables frequently collect duplicate logistics records that do not contribute to morphological or physiological questions. The select() verb allows you to slice your datasets vertically, isolating or dropping columns based on variable names:
+
+# Vertically slice specific morphometric variables by explicit name
+morphology_metrics <- select(penguins, species, bill_length_mm, bill_depth_mm, body_mass_g)
+glimpse(morphology_metrics)
+
+# Retain a continuous block of attributes using the colon operator
+spatial_block <- select(penguins, species:island)
+
+# Discard logistics tracking attributes while preserving everything else using the minus sign
+clean_scientific_fields <- select(penguins, -year)
+```
+
+```{r}
+# Sifting rows with filter()
+# While select() targets variables vertically, filter() isolates records horizontally based on targeted conditional parameters. R evaluates every row against your logical expressions, retaining entries that evaluate to TRUE and dropping those that return FALSE or NA.
+
+# Isolate observations belonging to a single categorical target group
+adelie_cohort <- filter(penguins, species == "Adelie")
+
+# Sift out individuals using continuous numerical boundary thresholds
+# Preserves only large penguins whose mass exceeds 4500 grams
+heavy_penguins <- filter(penguins, body_mass_g > 4500)
+
+# Combine multiple conditional parameters across separate attributes
+# Preserves records matching Gentoo penguins sampled explicitly on Biscoe Island
+biscoe_gentoo <- filter(penguins, species == "Gentoo" & island == "Biscoe")
+
+# Sift records matching multiple targeting flags within an explicit set
+sub_islands <- filter(penguins, island %in% c("Dream", "Torgersen"))
+```
+
+```{r}
+# Ordering sequences with arrange()
+
+# The arrange() verb alters the sorting configuration of rows within your data frame without changing individual cell values. This is essential for inspecting size hierarchies or chronologically ordering long-term environmental observation lines:
+
+# Sort penguins by ascending body mass (Default setting: Smallest mass first)
+lightest_first <- arrange(penguins, body_mass_g)
+
+# Sort penguins in descending sequence using the desc() layout wrapper
+heaviest_first <- arrange(penguins, desc(body_mass_g))
+
+# Execute nested sorting criteria: Group by species, then sort by descending bill length
+stratified_morphology <- arrange(penguins, species, desc(bill_length_mm))
+```
+
+```{r}
+# Introducing the Pipe (|>)
+
+# Up until now, you have been performing data operations one step at a time, often creating "intermediate" variables to hold the result of each stage. While this is great for clarity, it can quickly clutter your environment with objects like data_v1, data_v2, and data_v3.
+
+#  Instead of performing an action, saving it, and then taking the next step, you can pass your data through a series of transformations in a single, linear flow.
+# Without a Pipe: You have to read the code "inside-out." You start in the middle, perform the mutate(), then wrap that in a filter(), and finally wrap that all in a select().
+#With a Pipe: You read from left to right, or top to bottom. You take your data, then you filter it, then you mutate it to create a new column, then you select the columns you need.
+
+# instead of
+#penguins_subset <- mutate(penguins, bill_ratio = bill_length_mm / bill_depth_mm)
+#penguins_final <- filter(penguins_subset, species == "Adelie")
+
+penguins_final <- penguins |>
+  mutate(bill_ratio = bill_length_mm / bill_depth_mm) |>
+  filter(species == "Adelie")
+```
+
+```{r}
+# Computing new attributes with mutate()
+
+# Frequently in ecology and marine science in general, we need to calculate new variables based on ones that exist in our raw data. For example this might be to scale observations, apply standard geometric conversions, or compute morphological ratios. In data wrangling we call this “mutating” a new variable and we use the mutate() verb to modify existing attributes or append entirely new vectors to the data frame. 
+
+# Calculate a new morphological ratio in our environment
+penguin_ratios <- penguins  |> 
+  mutate(body_mass_kg = body_mass_g / 1000,   # Convert grams to kilograms
+         bill_ratio = bill_length_mm / bill_depth_mm  # Bill ratio
+  )
+
+# View your newly engineered variables appended to the far-right columns
+glimpse(penguin_ratios)
+```
+
+```{r}
+# Data aggregation and ecological summarisation
+
+# Isolating and sorting individual rows or columns allows you to clean and audit a dataset, but it does not tell you the broader or underlying ecological story. To extract meaningful biological conclusions—such as determining whether morphological allometry varies by species or island group—you must compress thousands of individual observations into explicit population summary metrics.
+
+# This is achieved using the dual-layered combination of group_by() and summarise().
+
+# When you apply group_by(), R does not alter the physical appearance of the table. Instead, it alters how it interacts with subsequent functions by creating hidden, virtual data buckets based on categorical factor levels. When you immediately follow this with summarise(), R calculates targeted statistical reductions for each individual bucket and collapses them into a brand-new summary tibble.
+
+# Grouping our active memory penguins by species
+grouped_penguins <- group_by(penguins, species)
+
+# Notice that the table looks identical, but metadata notes 'Groups: species [3]'
+print(grouped_penguins)
+
+# Collapsing the buckets into explicit summary metrics
+species_mass_summary <- summarise(grouped_penguins,
+  mean_mass_g = mean(body_mass_g)
+)
+
+print(species_mass_summary)
+
+# Look closely at your console printout. The summary operation failed and returned an entire column of NA values for certain groups! Why is that!?
+
+# This is an essential behavioral design feature of R known as the Missing Value Trap. If a column contains even a single missing observation flag (NA), any mathematical aggregation function (such as mean(), sd(), or sum()) will automatically return NA to protect you from miscalculating metrics on incomplete data. To override this safely, you must explicitly declare that missing cells should be dropped during calculation. Here we’ll now use the magrittr pipe to wrangle our data, avoiding the missing value trap.
+
+# Overcoming the missing value trap using na.rm = TRUE
+biological_signal <- penguins %>%
+  group_by(species, sex) %>%
+  summarise(
+    sample_size = n(),                                     # Count total individuals per category
+    mean_mass_g = mean(body_mass_g, na.rm = TRUE),         # Calculate mean ignoring missing cells
+    sd_mass_g   = sd(body_mass_g, na.rm = TRUE)            # Standard deviation calculation
+  )
+
+print(biological_signal)
+```
+
+```{r}
+# Integrating data grammar with visual diagnostics in qmd
+
+# As we learned in Programming fundamentals, the tidyverse handles data visualisation using the ggplot2 library, which is built on a conceptual framework called the Grammar of Graphics. This framework dictates that every chart is constructed layer-by-layer:
+# The Data Layer: Declaring the source dataset table object.
+# The Aesthetic Mapping (aes): Defining which variables are mapped to structural axes, colors, shapes, or sizes.
+# The Geometric Layer (geom_...): Defining the visual shape that represents the numbers (e.g., points, bars, lines, or boxplots).
+```
+
+```{r}
+# Wrangling and Plotting in Parallel
+
+# sourcing from the RScript, he provided a qmd but I want to use my rmd
+source("D:/MB5370/MB5370_Module_02/Class_Repository/R4MarineScience/code/Workshop1.R")
+
+# build your visualisations and summary tables in real-time. The goal here is to present your results side-by-side.
+
+# Challenge: Visualising Body Size and Shape 
+# Using your loaded data, create a code chunk in your .qmd that performs the following two tasks simultaneously:
+# Summary Table: Pipe your data to group_by() and summarise() to calculate the mean body mass for each species and island.
+# Visualisation: Pipe the same dataset into ggplot() to create a boxplot of body_mass_g by species, with the island variable mapped to fill or facet_wrap().
+
+#install.packages("ellmer")
+#install.packages("chattr")
+library(ellmer)
+library(chattr)
+# ^^^^ all to add chat again
+
+library(dplyr)
+library(ggplot2)
+library(palmerpenguins) # Assuming 'penguins' data comes from here
+
+# Task 1: Summary Table and Task 2: Visualisation
+# Perform both tasks in the same code chunk.
+
+# Summary Table: Calculate the mean body mass for each species and island
+#mean_body_mass_table <- penguins %>%
+  #group_by(species, island) %>%
+  #summarise(mean_body_mass_g = mean(body_mass_g, na.rm = TRUE), .groups = "drop")
+
+# Visualisation: Create a boxplot of body_mass_g by species, with island mapped to fill
+body_mass_boxplot <- penguins %>%
+  ggplot(aes(x = species, y = body_mass_g, fill = island)) +
+  geom_boxplot() +
+  labs(
+    title = "Penguin Body Mass by Species and Island",
+    x = "Species",
+    y = "Body Mass (g)",
+    fill = "Island"
+  )
+
+# Print both the table and the plot to ensure they appear in the output
+#print(mean_body_mass_table)
+#print(body_mass_boxplot)
+
+# # ^^^ not piped...
+
+#penguin_figure <-
+  penguins |>
+  group_by(species, island) |>
+  summarise(mean_body_mass_g = mean(body_mass_g, na.rm = TRUE)) |>
+  ggplot(aes(x = species, y = mean_body_mass_g, fill = island)) +
+  geom_col() +
+  theme_minimal()
+
+```
+
+```{r}
+# Piping Directly to Visualisation
+
+# Example: Visualising Mean Trends with Uncertainty Instead of creating a summary table object first, you can pipe your grouped data straight into a plot and use geom_errorbar() to represent the spread of your data:
+
+# Pipe directly from aggregation to plotting with error bars
+mass_compare_plot <- 
+  penguins |>
+  group_by(species, island) |>
+  summarise(
+    mean_mass = mean(body_mass_g, na.rm = TRUE),
+    sd_mass = sd(body_mass_g, na.rm = TRUE),
+    n = n(),
+    .groups = "drop"
+  ) |>
+  ggplot(aes(x = species, y = mean_mass, colour = island)) +
+  geom_point(size = 3) +
+  geom_errorbar(aes(ymin = mean_mass - sd_mass, 
+                    ymax = mean_mass + sd_mass), 
+                width = 0.2) +
+  labs(title = "Mean Body Mass by Species and Island",
+       subtitle = "Error bars represent standard deviation",
+       y = "Mean Body Mass (g)",
+       x = "Species") +
+  theme_minimal()
+
+mass_compare_plot
+
+```
+
+```{r}
+# Challenge:
+# In your .qmd template, try creating a new plot. Experiment with swapping sd_mass (standard deviation) for standard error—you will need to divide your sd by the square root of n (sd / sqrt(n)). See how that changes your visual interpretation of the data uncertainty. Present the summary table alongside the associated figure and write down your thoughts on the underlying ecological story that the data are telling.
+
+#mass_compare_plot_se <– 
+  penguins |>
+  group_by(species, island) |>
+  summarise(
+    mean_mass = mean(body_mass_g, na.rm = TRUE),
+    sd_mass = sd(body_mass_g, na.rm = TRUE),
+    n = n(),
+    se_mass = (sd_mass/sqrt(n)),
+    .groups = "drop"
+  ) |>
+  ggplot(aes(x = species, y = mean_mass, colour = island)) +
+  geom_point(size = 3) +
+  geom_errorbar(aes(ymin = mean_mass - se_mass, 
+                    ymax = mean_mass + se_mass), 
+                width = 0.2) +
+  labs(title = "Mean Body Mass by Species and Island",
+       subtitle = "Error bars represent standard error",
+       y = "Mean Body Mass (g)",
+       x = "Species") +
+  theme_minimal()
+
+#mass_compare_plot_se
+```
+
+```{r}
+# Saving, exporting, and version milestones
+
+# In future, you may encounter wrangling and analysis that takes significant processing power and memory to process, in which case you may want to save your outputs. Before we do that we need to check if we have the correct folders, and if not we can create them:
+
+# Create output directories if they do not exist:
+if (!dir.exists("outputs/figures")) dir.create("outputs/figures") # folder for figs
+if (!dir.exists("outputs/tables")) dir.create("outputs/tables") # folder for tables
+if (!dir.exists("Rdata")) dir.create("Rdata") # folder for Rdata objects
+```
+
+```{r}
+# In this workshop we have created both summary tables and figures and we have a few options for saving these objects. 
+
+# Tables
+# As a Universal CSV text file: Ideal for sharing data tables with collaborators who do not use R.
+# As a Native R Binary RDS object: Ideal for storing clean, complex intermediate tables for your own subsequent workshops. Saving as an RDS file preserves your exact vector configurations (such as custom categorical factor levels and numeric type definitions), meaning you never have to re-format column types when you reload the data next week
+
+# 1. Exporting our collapsed summary table as a universal flat text file
+write_csv(biological_signal, "outputs/tables/penguin_species_mass_summary.csv")
+
+# 2. Saving our cleaned morphological cohort table as a native R binary file
+saveRDS(clean_scientific_fields, "outputs/tables/clean_scientific_fields")
+```
+
+```{r}
+# Figures
+
+ggsave(here::here("../outputs/figures/mass_compare_plot.png"), 
+       plot = mass_compare_plot, 
+       width = 120, height = 120, 
+       units = "mm", dpi = 300)
+```
+
+```{r}
+# rendering rmd files to html
+#library(knitr)
+#install.packages("markdown")
+#library(markdown)
+
+#knit("Class_Repo_Module_02.Rmd") # produces a .md file
+#markdownToHTML("Class_Repo_Module_02.md", "Class_Repo_Module_02.html", fragment.only=TRUE) # produces clean .html
+```
+
+
+
+
+
+
 
 
