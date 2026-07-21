@@ -1,0 +1,604 @@
+---
+title: "workshop2"
+format: html
+editor: visual
+---
+
+```{r}
+## WORKSHOP 2
+
+# Workshop overview: 
+# In this workshop, we are continuing to build our toolbox to extract biological signals from inherently noisy ecological and organismal systems. We cover the principles of “tidy data” and master the tidyverse tools required t reshape, lengthen and widen data frames. We also cover relational architecture, such as mutating joins to merge messy biological datasets with spatial and temporal metadata. Finally, we tackle string mismatches and date-time formatting errors using “stringr” and “lubridate”.
+
+# Workshop components include:
+
+# Tidying data
+# Pivoting data to make it tidy
+# Lengthening datasets
+# Widening datasets
+# Pivoting exercises using Palmer Penguins
+# Separating and uniting data tables
+# Wrangling strings and dates
+# Relational data: joining tables
+# Handling missing values
+# Practical exercises: Penguins, pivots, and relational data
+# Keystone exercises: estuary fish survey – data rescue mission
+```
+
+```{r}
+# tidying data
+
+#install.packages("tidyverse")
+library(tidyverse)
+
+# How we make our dataset tidy is by following three interrelated rules. 
+# Each variable must have its own column.
+# Each observation must have its own row.
+# Each value must have its own cell.
+
+# mutate(rate = cases/population * 10000) - use this to append a new column
+# count(year, wt = cases) - count how many n
+# visualize with ggplot
+```
+
+```{r}
+# pivoting data to make it tidy
+
+# understand what each variable and observation actually means
+# resolve common problems with untidy data - one variable spread across multiple columns, observation scattered across multiple rows => fix by pivoting data tidyr:pivot_longer() to lengthen data, pivot_wider() to widen data
+```
+
+```{r}
+# lengthening datasets
+# pivot_longer() makes datasets longer by increasing number of rows and decreasing number of columns
+
+#The issue here is that we want to group our data by year, or use it as a factor, and ggplot2 and most statistical packages cannot do this with data in columns. Only variables should be in columns. Therefore, including the variable we want to group by (year in the below) we pass the variable name to any grouping function, like facet_wrap().
+# Using  pivot_longer() splits the dataset by column, and reformats it into the tidy format of observations as rows, columns as variables and values as cell entries. The dataset is now longer (more rows, at left) than the ‘wide format’ data on the right.
+
+# ex: 
+#billboard
+#> # A tibble: 317 × 79
+#>   artist       track               date.entered   wk1   wk2   wk3   wk4   wk5
+#>   <chr>        <chr>               <date>       <dbl> <dbl> <dbl> <dbl> <dbl>
+#> 1 2 Pac        Baby Don't Cry (Ke... 2000-02-26      87    82    72    77    87
+#> 2 2Ge+her      The Hardest Part O... 2000-09-02      91    87    92    NA    NA
+#> 3 3 Doors Down Kryptonite          2000-04-08      81    70    68    67    66
+#> 4 3 Doors Down Loser               2000-10-21      76    76    72    69    67
+#> 5 504 Boyz     Wobble Wobble       2000-04-15      57    34    25    17    17
+#> 6 98^0         Give Me Just One N... 2000-08-19      51    39    34    26    26
+#> # ℹ 311 more rows
+#> # ℹ 71 more variables: wk6 <dbl>, wk7 <dbl>, wk8 <dbl>, wk9 <dbl>, ...
+
+#billboard |> 
+  #pivot_longer(
+    #cols = starts_with("wk"), 
+    #names_to = "week", 
+    #values_to = "rank"
+  #)
+#> # A tibble: 24,092 × 5
+#>    artist track                   date.entered week   rank
+#>    <chr>  <chr>                   <date>       <chr> <dbl>
+#>  1 2 Pac  Baby Don't Cry (Keep... 2000-02-26   wk1      87
+#>  2 2 Pac  Baby Don't Cry (Keep... 2000-02-26   wk2      82
+#>  3 2 Pac  Baby Don't Cry (Keep... 2000-02-26   wk3      72
+#>  4 2 Pac  Baby Don't Cry (Keep... 2000-02-26   wk4      77
+#>  5 2 Pac  Baby Don't Cry (Keep... 2000-02-26   wk5      87
+#>  6 2 Pac  Baby Don't Cry (Keep... 2000-02-26   wk6      94
+#>  #> # ℹ 24,082 more rows
+
+# As you can see in the above code snippet, there are three key arguments to the pivot_longer() function:
+# cols which specifies the columns you want to pivot (the ones that aren’t variables). Note: you could either use !c(artist, track, date.entered) OR starts_with('wk') because the cols argument uses the same syntax as select().
+# names_to which names the variable stored in the column names. We chose to name that variable week.
+# values_to which names the variable stored in the cell values that we named rank
+
+# Note that in the code "week" and "rank" are quoted because they are new variables that we are creating, they don’t exist yet in the data when we run the pivot_longer() call.
+
+# NA values in table - when lengthened, weeks where wasn't on the charts became NA - forced to exist because structure of dataset
+#billboard |> 
+  #pivot_longer(
+    #cols = starts_with("wk"), 
+    #names_to = "week", 
+    #values_to = "rank",
+    #values_drop_na = TRUE
+    #)
+
+# note that there are still some things we could do to improve the format to make future computation easier. Such as converting some of our values from strings to numbers using mutate() and parse_number()
+```
+
+```{r}
+# pivoting longer - example
+
+df <- tribble(
+  ~id,  ~bp1, ~bp2,
+   "A",  100,  120,
+   "B",  140,  115,
+   "C",  120,  125
+)
+
+# we want our new (tidy) dataset to have three variables: 
+# id (which already exists)
+# measurement (the column names) 
+# value (the cell values)
+
+df |> 
+  pivot_longer(
+    cols = bp1:bp2, # the columns I want to lengthen
+    names_to = "measurement", # what I want to name the new column
+    values_to = "value" # what I want to name the column for the values in the rows
+  )
+# original column names in df (bp1 and bp2) now become values in a new variable, whose name is defined by the names_to argument and these values need to be repeated once for each row in the original dataset:
+```
+
+```{r}
+# widening datasets
+# Widening is essentially the opposite of lengthening and we do so by using the function pivot_wider(); handle an observation if it is scattered across multiple rows
+
+# cms_patient_experience
+#> # A tibble: 500 × 5
+#>   org_pac_id org_nm                     measure_cd   measure_title   prf_rate
+#>   <chr>      <chr>                      <chr>        <chr>              <dbl>
+#> 1 0446157747 USC CARE MEDICAL GROUP INC CAHPS_GRP_1  CAHPS for MIPS...       63
+#> 2 0446157747 USC CARE MEDICAL GROUP INC CAHPS_GRP_2  CAHPS for MIPS...       87
+#> 3 0446157747 USC CARE MEDICAL GROUP INC CAHPS_GRP_3  CAHPS for MIPS...       86
+#> 4 0446157747 USC CARE MEDICAL GROUP INC CAHPS_GRP_5  CAHPS for MIPS...       57
+#> 5 0446157747 USC CARE MEDICAL GROUP INC CAHPS_GRP_8  CAHPS for MIPS...       85
+#> 6 0446157747 USC CARE MEDICAL GROUP INC CAHPS_GRP_12 CAHPS for MIPS...       24
+#> # ℹ 494 more rows
+
+#cms_patient_experience |> 
+  #distinct(measure_cd, measure_title)
+#> # A tibble: 6 × 2
+#>   measure_cd   measure_title                                                 
+#>   <chr>        <chr>                                                         
+#> 1 CAHPS_GRP_1  CAHPS for MIPS SSM: Getting Timely Care, Appointments, and In...
+#> 2 CAHPS_GRP_2  CAHPS for MIPS SSM: How Well Providers Communicate            
+#> 3 CAHPS_GRP_3  CAHPS for MIPS SSM: Patient's Rating of Provider              
+#> 4 CAHPS_GRP_5  CAHPS for MIPS SSM: Health Promotion and Education            
+#> 5 CAHPS_GRP_8  CAHPS for MIPS SSM: Courteous and Helpful Office Staff        
+#> 6 CAHPS_GRP_12 CAHPS for MIPS SSM: Stewardship of Patient Resources
+
+
+# Neither of these columns will make particularly great variable names: measure_cd doesn’t hint at the meaning of the variable and measure_title is a long sentence containing spaces. We’ll use measure_cd as the source for our new column names for now, but in a real analysis you might want to create your own variable names that are both short and meaningful.
+
+# pivot_wider() has the opposite interface to pivot_longer(): instead of choosing new column names, we need to provide the existing columns that define the values (values_from) and the column name (names_from):
+
+#cms_patient_experience |> 
+  #pivot_wider(
+    #names_from = measure_cd,
+    #values_from = prf_rate
+  #)
+#> # A tibble: 500 × 9
+#>   org_pac_id org_nm                   measure_title   CAHPS_GRP_1 CAHPS_GRP_2
+#>   <chr>      <chr>                    <chr>                 <dbl>       <dbl>
+#> 1 0446157747 USC CARE MEDICAL GROUP ... CAHPS for MIPS...          63          NA
+#> 2 0446157747 USC CARE MEDICAL GROUP ... CAHPS for MIPS...          NA          87
+#> 3 0446157747 USC CARE MEDICAL GROUP ... CAHPS for MIPS...          NA          NA
+#> 4 0446157747 USC CARE MEDICAL GROUP ... CAHPS for MIPS...          NA          NA
+#> 5 0446157747 USC CARE MEDICAL GROUP ... CAHPS for MIPS...          NA          NA
+#> 6 0446157747 USC CARE MEDICAL GROUP ... CAHPS for MIPS...          NA          NA
+#> # ℹ 494 more rows
+#> # ℹ 4 more variables: CAHPS_GRP_3 <dbl>, CAHPS_GRP_5 <dbl>, ...
+
+# The above output doesn’t look quite right; we still seem to have multiple rows for each organisation. That’s because, we also need to tell pivot_wider() which column or columns have values that uniquely identify each row; in this case those are the variables starting with "org":
+
+# cms_patient_experience |> 
+  #pivot_wider(
+    #id_cols = starts_with("org"),
+    #names_from = measure_cd,
+    #values_from = prf_rate
+  #)
+#> # A tibble: 95 × 8
+#>   org_pac_id org_nm           CAHPS_GRP_1 CAHPS_GRP_2 CAHPS_GRP_3 CAHPS_GRP_5
+#>   <chr>      <chr>                  <dbl>       <dbl>       <dbl>       <dbl>
+#> 1 0446157747 USC CARE MEDICA...          63          87          86          57
+#> 2 0446162697 ASSOCIATION OF ...          59          85          83          63
+#> 3 0547164295 BEAVER MEDICAL ...          49          NA          75          44
+#> 4 0749333730 CAPE PHYSICIANS...          67          84          85          65
+#> 5 0840104360 ALLIANCE PHYSIC...          66          87          87          64
+#> 6 0840109864 REX HOSPITAL INC          73          87          84          67
+#> # ℹ 89 more rows
+#> # ℹ 2 more variables: CAHPS_GRP_8 <dbl>, CAHPS_GRP_12 <dbl>
+```
+
+```{r}
+# pivoting wider example
+
+df <- tribble(
+  ~id, ~measurement, ~value,
+  "A",        "bp1",    100,
+  "B",        "bp1",    140,
+  "B",        "bp2",    115, 
+  "A",        "bp2",    120,
+  "A",        "bp3",    105
+)
+
+df |> 
+  pivot_wider(
+    names_from = measurement, # pulling variables from that column to make separate ones
+    values_from = value # pulling the values associated with the above variables
+  )
+
+df |> 
+  distinct(measurement) |> 
+  pull() # pulls the unique variables in column measurement
+
+df |> 
+  select(-measurement, -value) |> 
+  distinct() 
+# outputs a tibbles of 2x1
+
+# pivot wider then combines these results to generate an empty dataframe
+df |> 
+  select(-measurement, -value) |> 
+  distinct() |> 
+  mutate(x = NA, y = NA, z = NA) # new column headers
+# generates tibble 2x4
+```
+
+```{r}
+# pivoting exercises using Palmer Penguins
+
+# lengthening
+
+library(tidyverse)
+library(palmerpenguins)
+
+head(penguins)
+
+# Create a long version of the penguins dataset
+
+penguins_long <- penguins |>
+  pivot_longer(
+    cols = c(bill_length_mm, bill_depth_mm, flipper_length_mm, body_mass_g),
+    names_to = "measurement_type",
+    values_to = "value"
+  ) # put all of these column names into one column called measurement type and then funnel values into value
+
+# View the result
+head(penguins_long)
+
+# Have a look at the structure of this new tbl and notice the syntax: we specified the target columns we wanted to pivot (cols), the name of the new categorical column that will store our old column headers (names_to), and the name of the new numeric column that will house the data (values_to).
+# This lengthened format is exactly what ggplot2 expects for multi-panel faceting. Let's visualise these distributions simultaneously:
+penguins_long |>
+  drop_na(value) |>
+  ggplot(aes(x = value, fill = species)) +
+  geom_histogram(bins = 30, alpha = 0.7, colour = "black") +
+  facet_wrap(~ measurement_type, scales = "free_x") +
+  theme_minimal() +
+  labs(
+    title = "Morphometric distributions across penguin species",
+    x = "Measurement value",
+    y = "Frequency"
+  )
+```
+
+```{r}
+# widening data with pivot_wider
+# cross-tabulated matrix. It is much easier for a reader to parse a wide table than a long, repetitive list
+
+# calculate the mean body mass for each species on each island using group_by() and summarise()
+mass_summary <- penguins |>
+  drop_na(body_mass_g) |>
+  group_by(species, island) |>
+  summarise(mean_mass = mean(body_mass_g))
+
+head(mass_summary)
+
+# technically "tidy" and computationally useful, but it is not ideal for publication presentation. We can use pivot_wider() to pull the island names up into columns, creating a clean matrix of species by island
+
+mass_matrix <- mass_summary |>
+  pivot_wider(
+    names_from = island,
+    values_from = mean_mass
+  )
+
+head(mass_matrix)
+```
+
+```{r}
+# separating and uniting data tables
+
+table3
+
+# We need to split the rate column up into two variables: 1) cases and 2) population. separate() will take the name of the column we want to split and the names of the columns we want it split into. See the code below:
+table3 %>% 
+  separate(rate, into = c("cases", "population")) # previously as rate : 745/19987071; splits to have cases and population as their own columns
+
+# Note: by default, separate() will split values wherever it sees a non-alphanumeric character (i.e. a character that isn’t a number or letter). For example, in the code above, separate() split the values of rate at the forward slash characters. If you wish to use a specific character to separate a column, you can pass the character to the sep argument of separate(). For example, we could rewrite the code above as:
+
+table3 %>% 
+  separate(rate, into = c("cases", "population"), sep = "/")
+
+# Notice the data types in table3 above. Both cases and population are listed as character (<chr>) types. This is a default of using separate(). However, since the values in those columns are actually numbers, we want to ask separate() to convert them to better types using convert = TRUE. Now you can see they are listed as integer types(<int>)
+
+table3 %>% 
+  separate(rate, into = c("cases", "population"), convert = TRUE)
+
+# R4DS: You can also pass a vector of integers to sep. separate() will interpret the integers as positions to split at. Positive values start at 1 on the far-left of the strings; negative values start at -1 on the far-right of the strings. When using integers to separate strings, the length of sep should be one less than the number of names in into.
+# You can use this arrangement to separate the last two digits of each year. This makes this data less tidy, but is useful in other cases, as you’ll see in a little bit.
+
+table3 %>% 
+  separate(year, into = c("century", "year"), sep = 2)
+
+# Using unite():
+# To perform the inverse of separate() we will use unite() to combine multiple columns into a single column. In the example below for table5, we use unite() to rejoin century and year columns. unite() takes a data frame, the name of the new variable and a set of columns to combine using dplyr::select().
+
+table5 %>% 
+  unite(new, century, year, sep = "")
+# Here we need to add sep ="" because we don’t want any separator (the default is to add an underscore _)
+```
+
+```{r}
+# wrangling strings and dates
+
+# data from different sources - run into formatting mismatches; computer does not know that "Nelly Bay", "nelly_bay", and " NELLY BAY " are the same location; date formats vary
+
+# Before we can merge datasets or plot timelines, we must standardize our text strings and date-times. The tidyverse includes two specialized packages for this: stringr for text and lubridate for dates.
+
+# standardizing text with stringr
+library(tidyverse)
+
+# A remarkably messy data frame of field sites
+messy_sites <- tibble(
+  site_id = c(" Nelly Bay", "nelly_bay", "NELLY BAY", " Geoffrey_Bay ", "geoffrey bay")
+)
+
+# Using stringr within mutate to standardize the text
+clean_sites <- messy_sites |>
+  mutate(
+    # 1. Convert everything to lowercase
+    site_clean = str_to_lower(site_id),
+    # 3. Trim any leading or trailing whitespace (invisible spaces at the ends)
+    site_clean = str_trim(site_clean),
+    # 2. Replace any spaces with underscores
+    site_clean = str_replace_all(site_clean, pattern = " ", replacement = "_"))
+
+print(clean_sites)
+
+```
+
+```{r}
+# mastering time with lubridate
+# lubridate package simplifies this by allowing you to parse dates by simply spelling out the order of the components: year, month, day, hour, minute, and second.
+# If your dataset contains a date formatted as "25/12/2026", the day comes first, then the month, then the year. Therefore, you use the dmy() function. If the date is "2026-12-25", you use ymd().
+
+library(lubridate)
+
+# Parsing different date formats
+date_1 <- dmy("25/12/2026")
+date_2 <- ymd("2026-12-25")
+
+# R now recognizes these as identical Date objects
+date_1 == date_2
+
+# For high-frequency marine data, such as acoustic telemetry or CTD profiles, we often need to parse exact timestamps. We do this by appending _hms (hours, minutes, seconds) to our functions.
+# A tibble of raw sensor data with a messy character timestamp
+sensor_data <- tibble(
+  raw_time = c("14-05-2026 08:30:00", "14-05-2026 08:45:00", "14-05-2026 09:00:00"),
+  temperature = c(24.5, 24.6, 24.4)
+)
+
+# Converting character strings to true POSIXct datetime objects
+sensor_clean <- sensor_data |>
+  mutate(
+    true_time = dmy_hms(raw_time)
+  )
+
+print(sensor_clean)
+# Once a column is a recognised datetime object, ggplot2 will automatically understand how to format the x-axis chronologically, and you can easily extract specific components (e.g., using month(true_time) to get the month integer).
+```
+
+```{r}
+# relational data: joining tables
+
+# In robust data architecture, information is often split across multiple tables to reduce redundancy. For example, you might have a massive table of daily fish catch records that only lists a site_code, and a separate, smaller metadata table that contains the exact GPS coordinates and zoning status for those site codes.
+# To map or model this data, we must bring these tables together based on a common identifying column, known as a key. The dplyr package provides several mutating joins to accomplish this.
+
+# Table 1: Biological observation data
+observations <- tibble(
+  site_code = c("NB", "GB", "MI", "NB"),
+  species = c("Trout", "Snapper", "Trout", "Cod"),
+  count = c(5, 2, 1, 3)
+)
+
+# Table 2: Spatial metadata
+site_metadata <- tibble(
+  site_code = c("NB", "GB", "MI", "RP"),
+  zone = c("Marine National Park", "Conservation Park", "Habitat Protection", "General Use"),
+  lat = c(-19.16, -19.15, -19.14, -19.12)
+)
+
+# workhorse: left_join() - all the rows from your left table (observations) and matches data from your right table (site_metadata) wherever the key matches. If a match is missing, it fills the gaps with NA.
+# Joining metadata to our observations
+joined_data <- observations |>
+  left_join(site_metadata, by = join_by(site_code))
+
+print(joined_data)
+
+# the strict filter: inner_join() - only keeps rows that have complete matches in both tables. If an observation occurs at a site that isn't listed in the metadata, that observation will be entirely dropped from the dataset. Use this when you only want to analyze data that has complete spatial or environmental context.; I'm assuming it removes NAs
+
+matched_data <- observations |>
+  inner_join(site_metadata, by = join_by(site_code))
+print(matched_data) # there aren't any NA values so the same
+
+# the detective: anti-join -  only show rows that do not have a match in the right table
+# Which observations are missing from our metadata dictionary?
+missing_context <- observations |>
+  anti_join(site_metadata, by = join_by(site_code))
+
+
+# right_join, full_join
+
+```
+
+```{r}
+# handling missing values
+
+# converting legacy errors with na_if() - data is generated from older oceanographic hardware (like legacy CTD casts or light loggers) that cannot properly output a blank NA. Instead, they spit out an impossible placeholder like -99 or -999 when a sensor errors out.
+
+# # Raw data from an old temperature logger
+logger_data <- tibble(
+  depth_m = c(10, 20, 30, 40),
+  temp_c = c(24.5, 24.1, -999, 23.5)) # -999 is a known sensor error code
+
+# Convert the -999 error codes to true NA values
+fixed_logger <- logger_data |>
+  mutate(temp_c = na_if(temp_c, -999))
+
+print(logger_data)
+print(fixed_logger)
+
+```
+
+```{r}
+# replacing missing values with coalesce() - Sometimes an NA does not mean the data is missing; it means the value is a known, fixed number—most commonly zero. For example, if a surveyor leaves a cell blank on a clipboard to indicate they saw zero sharks, R will import that blank cell as NA.
+# We can use dplyr::coalesce() inside a mutate() to hunt down every NA in a specific column and replace it with a 0 (or any other fixed value).
+
+# Simulate some count data
+shark_counts <- tibble(
+  site = c("Reef_A", "Reef_B", "Reef_C"),
+  shark_count = c(3, NA, 5)) # The NA here actually means 0 sharks were seen
+
+# Replace NA with 0 
+shark_fixed <- shark_counts |>
+  mutate(shark_count = coalesce(shark_count, 0))
+
+print(shark_counts)
+print(shark_fixed)
+# (Bonus tip: coalesce() is incredibly powerful. If you have two columns, like a primary_sensor and a backup_sensor, coalesce(primary_sensor, backup_sensor) will automatically use the primary reading, but seamlessly fill in the gaps with the backup reading if the primary had failed!)
+
+# the special case of NaN (Not a Number)
+# While NA means "we do not know what this value is", NaN means "this value is mathematically impossible."
+# NaN is most common when you perform a mathematical operation that has an indeterminate result, such as dividing zero by zero. In marine science, this often happens when calculating metrics like Catch Per Unit Effort (CPUE) for a site where both the catch and the effort were zero.
+ 
+cpue_data <- tibble(
+  site = c("Bay_1", "Bay_2"),
+  catch = c(10, 0),
+  effort_hours = c(2, 0))
+
+# Calculating CPUE (catch / effort)
+cpue_calc <- cpue_data |>
+  mutate(
+    cpue = catch / effort_hours)
+
+print(cpue_calc)
+# Generally, R treats NaN identically to NA (for example, drop_na() will remove both). However, if you need to specifically audit your data for mathematical errors without flagging standard missing data, you can isolate them using the is.nan() function.
+```
+
+```{r}
+# implicit missing values and the zero-data framework: complete()
+
+# In community ecology, knowing where a species was not found is just as important as knowing where it was found. However, raw data almost exclusively records presences (implicit missing data).
+
+raw_catch <- tibble(
+  site = c("Reef_1", "Reef_1", "Reef_2"),
+  species = c("Pmaculatus", "Pleopardus", "Pmaculatus"),
+  count = c(5, 2, 8))
+
+# It is implied that Reef_2 was surveyed but that no Plectopomus leopardus were found there. If we calculate the mean catch of P. leopardus across all sites, base R will tell us it is 2 (because it only knows about Reef_1). Ecologically, the mean should be 1 (2 at Reef_1, and 0 at Reef_2).
+
+# We can use tidyr::complete() to build a zero-data framework. This function finds all unique combinations of the variables you supply, explicitly creates rows for the missing combinations, and allows you to fill the resulting NAs with 0.
+# Force inclusion of hidden zero-catch data
+full_catch_matrix <- raw_catch |>
+  complete(site, species, fill = list(count = 0))
+
+print(raw_catch)
+print(full_catch_matrix)
+# Building these frameworks is a mandatory prerequisite before feeding data into Generalised Linear Models (GLMs) and other analyses.
+
+# the nuclear option: drop_na()
+# If an NA represents a failed instrument reading, and that reading is the core response variable of your analysis, you may have no choice but to remove the entire row. We can do this cleanly using drop_na().
+
+sensor_log <- tibble(
+  day = 1:4,
+  salinity = c(35.2, 35.1, NA, 35.3)
+)
+
+# Remove any row where salinity is missing
+clean_log <- sensor_log |>
+  drop_na(salinity)
+
+print(sensor_log)
+print(clean_log)
+
+
+
+```
+
+```{r}
+# Practical exercises : penguins, pivots and relational data
+
+# exercise 1: cleaning messy dataset
+# Make sure packages are loaded
+library(tidyverse)
+library(lubridate)
+library(palmerpenguins)
+
+# The messy metadata provided by your colleague
+island_metadata <- tibble(
+  island_name = c(" biscoe", "Dream ", "Torgersen"),
+  station_install = c("15/01/2003", "22-03-2004", "05/11/2001"),
+  latitude = c(-64.81, -64.73, -64.76)
+)
+
+print(island_metadata)
+head(penguins)
+
+# Task: Create a new object called clean_metadata. Using mutate(), stringr, and lubridate, fix the island_name column so that it perfectly matches the island column in the penguins dataset (hint: watch out for those hidden spaces!). Then, convert the station_install column into a proper Date object.
+
+island_metadata <- island_metadata |>
+  mutate(
+    island_name = str_to_title(island_name),
+    island_name = str_trim(island_name),
+    island_name = str_replace_all(island_name, pattern = " ", replacement = "_"),
+    station_install = dmy(station_install))
+  
+
+
+print(island_metadata)
+  
+```
+
+```{r}
+# exercise 2 : the relational join
+
+# Task: Create a new object called penguins_spatial. Use a left_join() to attach your clean_metadata to the main penguins dataset. Hint: Because the column containing the island names is called island in the penguins dataset, and island_name in your metadata, you will need to specify how they match using by = join_by(island == island_name).
+
+penguin_spatial <- penguins |>
+  left_join(island_metadata, by = join_by(island == island_name))
+head(penguin_spatial)
+
+```
+
+```{r}
+# exercise 3: the wide summary matrix
+
+# Task: Starting with your penguins_spatial dataset:
+# Drop any missing values in the body_mass_g column.
+# Group by species and island.
+# Summarise the data to find the maximum body mass (max()).
+# Pivot the dataset wider so that the species form the rows, and the islands form the columns.
+
+penguin_summary <- penguin_spatial |>
+  drop_na(body_mass_g) |>
+  group_by(species, island) |>
+  summarise(max_mass = max(body_mass_g)) |>
+  pivot_wider(
+    names_from = island,
+    values_from = species
+  )
+
+head(penguin_spatial)
+
+```
+
+```{r}
+# keystone exercise: estuary fish survey - data rescue mission
+
+# The Premise: You have inherited a project from a former PhD student who was studying the relationship between water quality and predatory fish assemblages along the Ross River Estuary gradient. Unfortunately, their data management was entirely manual, and the files are a disaster.
+# They left you with four separate datasets:
+  # estuary_catch_log.xlsx: Handwritten field counts of fish species (using   common names), spread across multiple spreadsheet tabs.
+  # estuary_metadata.csv: The spatial coordinates and estuary zones for each   site.
+  # estuary_sonde_data.csv: High-frequency water quality sensor readings.
+  # species_dictionary.csv: A taxonomic lookup table linking local common     names to their accepted scientific names.
+```

@@ -2,6 +2,23 @@
 title: "workshop1"
 output: html_document
 date: "2026-07-21"
+
+format:
+  html:
+    embed-resources: true
+    self-contained-math: true
+    toc: true
+    toc-location: left
+    page-layout: full
+    code-fold: false
+    code-tools: true
+    smooth-scroll: true
+    theme: cosmo
+
+execute:
+  echo: true
+  warning: false
+  message: false
 ---
 
 ```{r setup, include=FALSE}
@@ -426,10 +443,10 @@ saveRDS(clean_scientific_fields, "outputs/tables/clean_scientific_fields")
 ```{r}
 # Figures
 
-ggsave(here::here("../outputs/figures/mass_compare_plot.png"), 
-       plot = mass_compare_plot, 
-       width = 120, height = 120, 
-       units = "mm", dpi = 300)
+#ggsave(here::here("../outputs/figures/mass_compare_plot.png"), 
+       #plot = mass_compare_plot, 
+       #width = 120, height = 120, 
+       #units = "mm", dpi = 300)
 ```
 
 ```{r}
