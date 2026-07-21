@@ -8,6 +8,29 @@ date: "2026-07-21"
 knitr::opts_chunk$set(echo = TRUE)
 ```
 
-# WORKSHOP 1
+## WORKSHOP 1
+
+# Workshop overview: 
+In this workshop, we are discovering programming in marine biology through a modern lens to query and interpret biological phenomena. We learning how to wrangle data through the systematic pipeline of reading, inspecting, parsing and shaping data. 
+
+# Workshop components include:
+Project initialization and workspace architecture
+
+Memory allocation and environment hygiene
+
+Ingesting data into R
+
+Data frame architectures: tibbles vs legacy tables
+
+Wrangling out ecological signals using Palmer Penguins
+
+Foundational grammar: Slicing, filtering, sorting and transforming
+
+Data aggregation and ecological summarization
+
+Integrating data grammar with visual diagnostics in qmd
+
+Saving, exporting and version milestones
+
 
 
