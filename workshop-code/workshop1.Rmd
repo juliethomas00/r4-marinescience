@@ -434,10 +434,12 @@ if (!dir.exists("Rdata")) dir.create("Rdata") # folder for Rdata objects
 # As a Native R Binary RDS object: Ideal for storing clean, complex intermediate tables for your own subsequent workshops. Saving as an RDS file preserves your exact vector configurations (such as custom categorical factor levels and numeric type definitions), meaning you never have to re-format column types when you reload the data next week
 
 # 1. Exporting our collapsed summary table as a universal flat text file
-write_csv(biological_signal, "outputs/tables/penguin_species_mass_summary.csv")
+#install.packages("here")
+library(here)
+write_csv(biological_signal,here::here("outputs", "tables", "penguin_species_mass_summary.csv"))
 
 # 2. Saving our cleaned morphological cohort table as a native R binary file
-saveRDS(clean_scientific_fields, "outputs/tables/clean_scientific_fields")
+saveRDS(clean_scientific_fields, here::here("outputs", "tables", "clean_scientific_fields"))
 ```
 
 ```{r}
