@@ -266,7 +266,7 @@ penguins_long |>
   facet_wrap(~ measurement_type, scales = "free_x") +
   theme_minimal() +
   labs(
-    title = "Morphometric distributions across penguin species",
+    title = "Morphometric distributions across species",
     x = "Measurement value",
     y = "Frequency"
   )
